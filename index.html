@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Company Search · FileSure</title>
+  <meta name="description" content="Search the FileSure directory of 600 Indian companies by name, former name or company number — even with a spelling mistake." />
+  <meta name="theme-color" content="#ffffff" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%231e3a8a'/%3E%3Ctext x='16' y='22' font-family='Arial' font-size='15' font-weight='bold' fill='white' text-anchor='middle'%3EFS%3C/text%3E%3C/svg%3E" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+  <a class="skip-link" href="#results-heading">Skip to results</a>
+
+  <header class="site-header">
+    <div class="wrap header-inner">
+      <a class="brand" href="./" aria-label="FileSure home">
+        <span class="brand-mark" aria-hidden="true">FS</span>
+        <span class="brand-text">
+          <strong>FileSure</strong>
+          <span>Company Search</span>
+        </span>
+      </a>
+      <nav class="header-nav" aria-label="Secondary">
+        <a href="#data-note">About the data</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="hero">
+      <div class="wrap hero-inner">
+        <h1 class="hero-title">Find any company in seconds</h1>
+        <p class="hero-sub">
+          Search by company name, former name, or company number (CIN).
+          Spelling mistakes are fine — we&rsquo;ll find it anyway.
+        </p>
+
+        <form class="searchbar" id="searchForm" role="search" autocomplete="off">
+          <div class="search-field">
+            <svg class="search-icon" aria-hidden="true" viewBox="0 0 24 24" width="20" height="20">
+              <circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="2" />
+              <line x1="16.5" y1="16.5" x2="21" y2="21" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+            </svg>
+            <label class="sr-only" for="q">Search companies</label>
+            <input
+              id="q"
+              name="q"
+              type="text"
+              class="search-input"
+              placeholder="Try “Chandika Textiles”, “Everline Foods” or “U63241UP2023PTC100000”"
+              aria-describedby="searchHelp"
+              maxlength="120"
+            />
+            <button type="button" class="clear-btn" id="clearBtn" title="Clear search" aria-label="Clear search" hidden>
+              <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
+                <line x1="6" y1="6" x2="18" y2="18" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+                <line x1="18" y1="6" x2="6" y2="18" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+              </svg>
+            </button>
+          </div>
+        </form>
+        <p class="search-help" id="searchHelp">
+          You can search an old name too — 90 of these companies have been renamed.
+        </p>
+
+        <div class="examples" id="examples" aria-label="Example searches">
+          <span class="examples-label">Try:</span>
+          <button type="button" class="chip" data-example="Chandika Textiles">Chandika Textiles</button>
+          <button type="button" class="chip" data-example="Everline Foods">Everline Foods <span class="chip-tag">old name</span></button>
+          <button type="button" class="chip" data-example="U63241UP2023PTC100000">U63241UP2023PTC100000 <span class="chip-tag">number</span></button>
+          <button type="button" class="chip" data-example="Bluepeak">Bluepeak</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="controls" aria-label="Filters and sorting">
+      <div class="wrap controls-inner">
+        <div class="control">
+          <label for="stateFilter">State</label>
+          <div class="select-wrap">
+            <select id="stateFilter">
+              <option value="">All states</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="control control-status">
+          <span class="control-label" id="statusLabel">Status</span>
+          <div class="segmented" id="statusFilter" role="group" aria-labelledby="statusLabel"></div>
+        </div>
+
+        <div class="control control-sort">
+          <label for="sortSelect">Sort by</label>
+          <div class="select-wrap">
+            <select id="sortSelect">
+              <option value="relevance">Relevance</option>
+              <option value="name">Name (A–Z)</option>
+              <option value="newest">Newest first</option>
+              <option value="oldest">Oldest first</option>
+              <option value="capital">Paid-up capital</option>
+            </select>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="results-section" aria-label="Search results">
+      <div class="wrap">
+        <div class="results-head">
+          <h2 class="results-count" id="results-heading" aria-live="polite">Loading…</h2>
+          <div class="results-actions">
+            <button type="button" class="btn ghost" id="exportResultsBtn" hidden>Export results</button>
+            <button type="button" class="btn primary" id="downloadBtn">
+              <svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16">
+                <path d="M12 3v11m0 0 4-4m-4 4-4-4M4 19h16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+              </svg>
+              <span id="downloadLabel">Download all 600 (CSV)</span>
+            </button>
+          </div>
+        </div>
+
+        <ul class="result-list" id="resultList"></ul>
+
+        <div class="empty-state" id="emptyState" hidden></div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer" id="data-note">
+    <div class="wrap footer-inner">
+      <div>
+        <strong>FileSure</strong> — official records of every Indian company and LLP.
+      </div>
+      <div class="footer-note">
+        600 made-up companies for a take-home demo. Not real company data.
+      </div>
+    </div>
+  </footer>
+
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+  <script src="data/companies.js"></script>
+  <script src="js/search.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
