@@ -4,7 +4,8 @@ A single search box over 600 Indian companies. It finds the right company even
 when the name is typed the way a person remembers it, not the way it is
 registered.
 
-**Live page:** _add your deployed URL here, e.g._ `https://filesure-search.vercel.app`
+**Live page:** https://filesure-company-search-c4exubzpj.vercel.app
+**Also live on GitHub Pages:** https://vedant1008-de.github.io/filesure-company-search/
 
 ---
 
