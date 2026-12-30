@@ -3,6 +3,12 @@
 Every conversation I used to build this project goes in this folder, one Markdown
 file per chat, unedited.
 
+## Submission
+
+- **Live page:** https://filesure-company-search-c4exubzpj.vercel.app
+- **GitHub Pages mirror:** https://vedant1008-de.github.io/filesure-company-search/
+- **Repository:** https://github.com/vedant1008-DE/filesure-company-search
+
 ## How I exported them
 
 I used a chat-export browser extension, which saves the whole conversation as a
