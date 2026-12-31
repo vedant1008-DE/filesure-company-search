@@ -26,7 +26,8 @@ Drop the exported `.md` files here, for example:
 - ...
 
 I also pasted the public share links for each chat into the submission form
-(up to 10), one per line.
+(up to 10), one per line. Those links are listed in
+[chat-links.md](./chat-links.md).
 
 > A chat that cannot be read counts as not sent, so the Markdown files here are
 > the source of truth, and the share links are in addition to them.
