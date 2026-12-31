@@ -25,7 +25,20 @@
     downloadBtn: document.getElementById('downloadBtn'),
     downloadLabel: document.getElementById('downloadLabel'),
     exportBtn: document.getElementById('exportResultsBtn'),
-    toast: document.getElementById('toast')
+    toast: document.getElementById('toast'),
+    recent: document.getElementById('recent'),
+    insightsToggle: document.getElementById('insightsToggle'),
+    insightsPanel: document.getElementById('insightsPanel'),
+    insightsSub: document.getElementById('insightsSub'),
+    chartStatus: document.getElementById('chartStatus'),
+    chartStates: document.getElementById('chartStates'),
+    chartYears: document.getElementById('chartYears'),
+    chartCapital: document.getElementById('chartCapital'),
+    drawer: document.getElementById('drawer'),
+    drawerBackdrop: document.getElementById('drawerBackdrop'),
+    drawerClose: document.getElementById('drawerClose'),
+    drawerBody: document.getElementById('drawerBody'),
+    drawerTitle: document.getElementById('drawerTitle')
   };
 
   // ---- View state -----------------------------------------------------------
@@ -123,9 +136,10 @@
     var typeHtml = type ? '<span class="badge badge--type">' + escapeHtml(type) + '</span>' : '';
 
     return (
-      '<li><article class="company-card">' +
+      '<li><article class="company-card" data-cin="' + escapeHtml(c.cin) + '">' +
         '<div class="card-main">' +
-          '<h3 class="company-name">' + applyHighlight(c.name, r.nameRanges) + '</h3>' +
+          '<h3 class="company-name"><button type="button" class="company-link" data-cin="' + escapeHtml(c.cin) + '" title="Open company profile">' +
+            applyHighlight(c.name, r.nameRanges) + '</button></h3>' +
           oldHtml +
           '<div class="meta-row">' +
             '<span class="badge ' + statusBadgeClass(c.status) + '">' + escapeHtml(c.status) + '</span>' +
@@ -245,8 +259,10 @@
       sort: state.sort
     });
     lastResults = res.results;
+    activeIndex = -1;
 
     renderFacets();
+    renderInsights();
 
     // Heading
     var n = res.total;
@@ -351,6 +367,248 @@
     }, 1800);
   }
 
+  // ---- Company detail drawer ------------------------------------------------
+  var lastFocused = null;
+
+  function companyByCin(cin) {
+    for (var i = 0; i < ALL.length; i++) if (ALL[i].cin === cin) return ALL[i];
+    return null;
+  }
+
+  function yearsSince(iso) {
+    var d = new Date(iso + 'T00:00:00');
+    if (isNaN(d)) return null;
+    var y = new Date().getFullYear() - d.getFullYear();
+    return y > 0 ? y : 0;
+  }
+
+  function drawerHtml(c) {
+    var type = companyType(c.cin);
+    var age = yearsSince(c.inc);
+
+    var facts = [
+      ['Company number', '<button type="button" class="cin" data-cin="' + escapeHtml(c.cin) + '" title="Copy company number">' + escapeHtml(c.cin) + '</button>'],
+      ['Incorporated', escapeHtml(formatDate(c.inc)) + (age != null ? ' <span class="muted">(' + age + ' yrs)</span>' : '')],
+      ['Paid-up capital', escapeHtml(formatCapital(c.cap))],
+      ['State', escapeHtml(c.state)],
+      ['Status', '<span class="badge ' + statusBadgeClass(c.status) + '">' + escapeHtml(c.status) + '</span>'],
+      ['Type', type ? escapeHtml(type) : '&mdash;']
+    ];
+    var factsHtml = '<dl class="facts-grid">' + facts.map(function (f) {
+      return '<div class="fact"><dt>' + f[0] + '</dt><dd>' + f[1] + '</dd></div>';
+    }).join('') + '</dl>';
+
+    var timeline = '';
+    if (c.old) {
+      timeline =
+        '<section class="drawer-section">' +
+          '<h3 class="drawer-h">Name history</h3>' +
+          '<ol class="timeline">' +
+            '<li class="timeline-item timeline-item--old">' +
+              '<span class="timeline-dot" aria-hidden="true"></span>' +
+              '<span class="timeline-body"><span class="timeline-label">Formerly</span>' +
+              '<span class="timeline-name">' + escapeHtml(c.old) + '</span></span>' +
+            '</li>' +
+            '<li class="timeline-item timeline-item--now">' +
+              '<span class="timeline-dot" aria-hidden="true"></span>' +
+              '<span class="timeline-body"><span class="timeline-label">Now</span>' +
+              '<span class="timeline-name">' + escapeHtml(c.name) + '</span></span>' +
+            '</li>' +
+          '</ol>' +
+          '<p class="drawer-note">Searching either name finds this company.</p>' +
+        '</section>';
+    }
+
+    var sim = engine.similar(c, 4);
+    var simHtml = sim.length
+      ? '<section class="drawer-section">' +
+          '<h3 class="drawer-h">Similar companies</h3>' +
+          '<ul class="similar-list">' + sim.map(function (s) {
+            var why = s.shared
+              ? s.shared + ' shared word' + (s.shared > 1 ? 's' : '')
+              : 'same state &amp; status';
+            return '<li><button type="button" class="similar-item" data-cin="' + escapeHtml(s.company.cin) + '">' +
+              '<span class="similar-name">' + escapeHtml(s.company.name) + '</span>' +
+              '<span class="similar-meta"><span class="similar-why">' + why + '</span>' +
+              '<span class="similar-state">' + escapeHtml(s.company.state) + '</span></span>' +
+            '</button></li>';
+          }).join('') + '</ul>' +
+        '</section>'
+      : '';
+
+    return (
+      '<div class="drawer-badges">' +
+        '<span class="badge ' + statusBadgeClass(c.status) + '">' + escapeHtml(c.status) + '</span>' +
+        (type ? '<span class="badge badge--type">' + escapeHtml(type) + '</span>' : '') +
+      '</div>' +
+      '<h3 class="drawer-name">' + escapeHtml(c.name) + '</h3>' +
+      factsHtml + timeline + simHtml
+    );
+  }
+
+  function openDrawer(c) {
+    if (!c) return;
+    lastFocused = document.activeElement;
+    el.drawerTitle.textContent = c.name;
+    el.drawerBody.innerHTML = drawerHtml(c);
+    el.drawer.hidden = false;
+    el.drawerBackdrop.hidden = false;
+    document.body.classList.add('drawer-open');
+    requestAnimationFrame(function () {
+      el.drawer.classList.add('open');
+      el.drawerBackdrop.classList.add('open');
+    });
+    el.drawerClose.focus();
+  }
+
+  function closeDrawer() {
+    if (el.drawer.hidden) return;
+    el.drawer.classList.remove('open');
+    el.drawerBackdrop.classList.remove('open');
+    document.body.classList.remove('drawer-open');
+    setTimeout(function () {
+      el.drawer.hidden = true;
+      el.drawerBackdrop.hidden = true;
+      el.drawerBody.innerHTML = '';
+    }, 220);
+    if (lastFocused && lastFocused.focus) lastFocused.focus();
+  }
+
+  // ---- Insights: charts drawn from the current result set -------------------
+  function countBy(rows, keyFn) {
+    var m = Object.create(null);
+    rows.forEach(function (x) { var k = keyFn(x); m[k] = (m[k] || 0) + 1; });
+    return m;
+  }
+
+  function statusBarClass(status) {
+    if (status === 'Active') return 'bar-fill--active';
+    if (status === 'Strike Off') return 'bar-fill--strike';
+    if (status === 'Under Liquidation') return 'bar-fill--liquidation';
+    if (status === 'Amalgamated') return 'bar-fill--amalgamated';
+    return '';
+  }
+
+  function capitalBucket(n) {
+    if (n < 100000) return 'Under 1L';
+    if (n < 1000000) return '1L to 10L';
+    if (n < 10000000) return '10L to 1Cr';
+    if (n < 100000000) return '1Cr to 10Cr';
+    return '10Cr +';
+  }
+
+  // Horizontal bar list: [[label, value, extraClass?], ...]
+  function barList(pairs) {
+    var max = Math.max.apply(null, pairs.map(function (p) { return p[1]; }).concat([1]));
+    return '<div class="bars">' + pairs.map(function (p) {
+      var pct = Math.round((p[1] / max) * 100);
+      return '<div class="bar-row">' +
+        '<span class="bar-label" title="' + escapeHtml(p[0]) + '">' + escapeHtml(p[0]) + '</span>' +
+        '<span class="bar-track"><span class="bar-fill ' + (p[2] || '') + '" style="width:' + pct + '%"></span></span>' +
+        '<span class="bar-value">' + p[1] + '</span>' +
+      '</div>';
+    }).join('') + '</div>';
+  }
+
+  // Vertical column chart for the years: [[year, value], ...]
+  function columnChart(pairs) {
+    var max = Math.max.apply(null, pairs.map(function (p) { return p[1]; }).concat([1]));
+    return '<div class="columns">' + pairs.map(function (p) {
+      var h = Math.round((p[1] / max) * 100);
+      return '<div class="col" title="' + escapeHtml(p[0]) + ': ' + p[1] + '">' +
+        '<span class="col-value">' + p[1] + '</span>' +
+        '<span class="col-bar" style="height:' + h + '%"></span>' +
+        '<span class="col-label">' + escapeHtml(String(p[0]).slice(2)) + '</span>' +
+      '</div>';
+    }).join('') + '</div>';
+  }
+
+  function renderInsights() {
+    if (el.insightsPanel.hidden) return;
+    var rows = lastResults.map(function (r) { return r.company; });
+    el.insightsSub.textContent = 'Across the ' + rows.length + ' ' +
+      plural(rows.length, 'company', 'companies') + ' currently shown.';
+
+    // By status
+    var byStatus = countBy(rows, function (c) { return c.status; });
+    var statusOrder = STATUS_ORDER.filter(function (s) { return byStatus[s]; })
+      .concat(Object.keys(byStatus).filter(function (s) { return STATUS_ORDER.indexOf(s) === -1; }));
+    el.chartStatus.innerHTML = statusOrder.length
+      ? barList(statusOrder.map(function (s) { return [s, byStatus[s], statusBarClass(s)]; }))
+      : '<p class="chart-empty">No data</p>';
+
+    // Top states
+    var byState = countBy(rows, function (c) { return c.state; });
+    var states = Object.keys(byState).sort(function (a, b) {
+      return byState[b] - byState[a] || a.localeCompare(b);
+    }).slice(0, 8);
+    el.chartStates.innerHTML = states.length
+      ? barList(states.map(function (s) { return [s, byState[s]]; }))
+      : '<p class="chart-empty">No data</p>';
+
+    // Incorporation year
+    var byYear = countBy(rows, function (c) { return String(c.inc).slice(0, 4); });
+    var years = Object.keys(byYear).sort();
+    el.chartYears.innerHTML = years.length
+      ? columnChart(years.map(function (y) { return [y, byYear[y]]; }))
+      : '<p class="chart-empty">No data</p>';
+
+    // Paid-up capital buckets
+    var CAP_ORDER = ['Under 1L', '1L to 10L', '10L to 1Cr', '1Cr to 10Cr', '10Cr +'];
+    var byCap = countBy(rows, function (c) { return capitalBucket(c.cap); });
+    el.chartCapital.innerHTML = barList(CAP_ORDER.map(function (b) { return [b, byCap[b] || 0]; }));
+  }
+
+  // ---- Recent searches (kept on this device) --------------------------------
+  var RECENT_KEY = 'filesure.recent';
+
+  function loadRecent() {
+    try {
+      var v = JSON.parse(localStorage.getItem(RECENT_KEY));
+      return Array.isArray(v) ? v : [];
+    } catch (e) { return []; }
+  }
+
+  function rememberSearch(q) {
+    q = (q || '').trim();
+    if (q.length < 2) return;
+    var list = loadRecent().filter(function (x) { return String(x).toLowerCase() !== q.toLowerCase(); });
+    list.unshift(q);
+    try { localStorage.setItem(RECENT_KEY, JSON.stringify(list.slice(0, 6))); } catch (e) { /* ignore */ }
+    renderRecent();
+  }
+
+  function renderRecent() {
+    var list = loadRecent();
+    if (!list.length) { el.recent.hidden = true; el.recent.innerHTML = ''; return; }
+    el.recent.hidden = false;
+    el.recent.innerHTML = '<span class="recent-label">Recent:</span>' +
+      list.map(function (q) {
+        return '<button type="button" class="chip chip--recent" data-recent="' + escapeHtml(q) + '">' +
+          escapeHtml(q) + '</button>';
+      }).join('');
+  }
+
+  // ---- Keyboard navigation through results ----------------------------------
+  var activeIndex = -1;
+
+  function paintActive() {
+    var cards = el.list.querySelectorAll('.company-card');
+    for (var i = 0; i < cards.length; i++) {
+      var on = i === activeIndex;
+      cards[i].classList.toggle('is-active', on);
+      if (on) cards[i].scrollIntoView({ block: 'nearest' });
+    }
+  }
+
+  function moveActive(delta) {
+    var n = lastResults.length;
+    if (!n) return;
+    if (activeIndex < 0) activeIndex = delta > 0 ? 0 : n - 1;
+    else activeIndex = Math.max(0, Math.min(n - 1, activeIndex + delta));
+    paintActive();
+  }
+
   // ---- Events ---------------------------------------------------------------
   var debounceTimer;
   function onQueryInput() {
@@ -368,6 +626,7 @@
     state.query = el.q.value;
     render();
     writeUrl();
+    rememberSearch(state.query);
   });
 
   el.clearBtn.addEventListener('click', function () {
@@ -406,10 +665,49 @@
 
   el.list.addEventListener('click', function (e) {
     var cin = e.target.closest('.cin');
-    if (!cin) return;
-    var text = cin.getAttribute('data-cin');
-    copyText(text);
-    toast('Company number copied');
+    if (cin) {
+      copyText(cin.getAttribute('data-cin'));
+      toast('Company number copied');
+      return;
+    }
+    var card = e.target.closest('.company-card');
+    if (card) openDrawer(companyByCin(card.getAttribute('data-cin')));
+  });
+
+  // Detail drawer: close button, backdrop, copy CIN, jump to a similar company.
+  el.drawerClose.addEventListener('click', closeDrawer);
+  el.drawerBackdrop.addEventListener('click', closeDrawer);
+  el.drawerBody.addEventListener('click', function (e) {
+    var cin = e.target.closest('.cin');
+    if (cin) {
+      copyText(cin.getAttribute('data-cin'));
+      toast('Company number copied');
+      return;
+    }
+    var sim = e.target.closest('.similar-item');
+    if (sim) openDrawer(companyByCin(sim.getAttribute('data-cin')));
+  });
+
+  // Insights panel.
+  el.insightsToggle.addEventListener('click', function () {
+    var willOpen = el.insightsPanel.hidden;
+    el.insightsPanel.hidden = !willOpen;
+    el.insightsToggle.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
+    el.insightsToggle.classList.toggle('open', willOpen);
+    if (willOpen) renderInsights();
+  });
+
+  var insightsNav = document.querySelector('.header-nav a[href="#insights"]');
+  if (insightsNav) {
+    insightsNav.addEventListener('click', function () {
+      if (el.insightsPanel.hidden) el.insightsToggle.click();
+    });
+  }
+
+  // Recent searches.
+  el.recent.addEventListener('click', function (e) {
+    var chip = e.target.closest('[data-recent]');
+    if (chip) setQuery(chip.getAttribute('data-recent'));
   });
 
   el.empty.addEventListener('click', function (e) {
@@ -434,11 +732,40 @@
     toast('Downloading ' + lastResults.length + ' results');
   });
 
-  // Keyboard: "/" focuses search, Escape clears.
+  // Keyboard: "/" or Ctrl/Cmd+K to search, arrows to move, Enter to open,
+  // Escape to clear or close.
   document.addEventListener('keydown', function (e) {
-    var typing = /^(INPUT|SELECT|TEXTAREA)$/.test(document.activeElement.tagName);
-    if (e.key === '/' && !typing) { e.preventDefault(); el.q.focus(); }
-    if (e.key === 'Escape' && document.activeElement === el.q && el.q.value) {
+    var tag = (document.activeElement && document.activeElement.tagName) || '';
+    var inField = /^(INPUT|SELECT|TEXTAREA)$/.test(tag);
+
+    if ((e.key === 'k' || e.key === 'K') && (e.metaKey || e.ctrlKey)) {
+      e.preventDefault();
+      el.q.focus();
+      el.q.select();
+      return;
+    }
+    if (e.key === '/' && !inField) { e.preventDefault(); el.q.focus(); return; }
+
+    // When the profile drawer is open it owns the Escape key.
+    if (!el.drawer.hidden) {
+      if (e.key === 'Escape') { e.preventDefault(); closeDrawer(); }
+      return;
+    }
+
+    var onSearchBox = document.activeElement === el.q;
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      if (inField && !onSearchBox) return; // let a <select> use its own arrows
+      if (!lastResults.length) return;
+      e.preventDefault();
+      moveActive(e.key === 'ArrowDown' ? 1 : -1);
+      return;
+    }
+    if (e.key === 'Enter' && activeIndex >= 0 && (!inField || onSearchBox)) {
+      var row = lastResults[activeIndex];
+      if (row) { e.preventDefault(); openDrawer(row.company); }
+      return;
+    }
+    if (e.key === 'Escape' && onSearchBox && el.q.value) {
       el.q.value = ''; state.query = ''; render(); writeUrl();
     }
   });
@@ -448,6 +775,7 @@
     state.query = text;
     render();
     writeUrl();
+    rememberSearch(text);
     window.scrollTo({ top: 0, behavior: 'smooth' });
     el.q.focus();
   }
@@ -481,5 +809,13 @@
 
   // ---- Go -------------------------------------------------------------------
   readUrl();
+  renderRecent();
   render();
+
+  // Offline support, when served over http(s) (not needed for file://).
+  if ('serviceWorker' in navigator && /^https?:$/.test(window.location.protocol)) {
+    window.addEventListener('load', function () {
+      navigator.serviceWorker.register('sw.js').catch(function () { /* offline support is optional */ });
+    });
+  }
 })();

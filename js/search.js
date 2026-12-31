@@ -80,6 +80,70 @@
     return prev[bl];
   }
 
+  // ---- Word root + sound -----------------------------------------------------
+  // Two extra ways to say the same thing, both tried only after edit distance
+  // has already failed, so they can only ever add matches, never outrank an
+  // exact or near-exact hit.
+
+  // Trim a word down to its root: "traders"/"trading"/"trade" all -> "trad".
+  function stemRaw(word) {
+    var w = String(word).toLowerCase().replace(/[^a-z]/g, '');
+    if (w.length <= 3) return w;
+    w = w
+      .replace(/ies$/, 'y')
+      .replace(/(ing|edly|ed)$/, '')
+      .replace(/ers$/, '')
+      .replace(/er$/, '')
+      .replace(/([^s])s$/, '$1')      // plurals, but keep a real trailing "ss"
+      .replace(/([bdfglmnprt])\1$/, '$1');
+    return w.replace(/e$/, '');
+  }
+
+  // A light phonetic key, tuned for the spellings Indian companies actually use:
+  // ph/gh/ck/th/wh digraphs, c -> k/s, v <-> w, z -> s, x -> ks, a dropped
+  // trailing "h" (bharat / bharath) and no vowels after the first letter.
+  function phoneticKeyRaw(word) {
+    var w = String(word).toLowerCase().replace(/[^a-z]/g, '');
+    if (!w) return '';
+    w = w
+      .replace(/ph/g, 'f')
+      .replace(/gh/g, 'g')
+      .replace(/ck/g, 'k')
+      .replace(/th/g, 't')
+      .replace(/wh/g, 'w')
+      .replace(/qu/g, 'k')
+      .replace(/x/g, 'ks')
+      .replace(/z/g, 's')
+      .replace(/v/g, 'w')
+      .replace(/c(?=[eiy])/g, 's')
+      .replace(/c/g, 'k')
+      .replace(/h$/, '');             // "bharath" -> "bharat"
+    var out = '';
+    for (var i = 0; i < w.length; i++) {
+      var ch = w.charAt(i);
+      if (i > 0 && 'aeiouy'.indexOf(ch) !== -1) continue;   // keep only a leading vowel
+      if (out && out.charAt(out.length - 1) === ch) continue; // collapse doubled letters
+      out += ch;
+    }
+    return out;
+  }
+
+  // The vocabulary here is tiny and repeats, so memoise both keys.
+  var stemCache = Object.create(null);
+  function stem(word) {
+    var k = String(word);
+    var v = stemCache[k];
+    if (v === undefined) { v = stemRaw(k); stemCache[k] = v; }
+    return v;
+  }
+  var phonCache = Object.create(null);
+  function phoneticKey(word) {
+    var k = String(word);
+    var v = phonCache[k];
+    if (v === undefined) { v = phoneticKeyRaw(k); phonCache[k] = v; }
+    return v;
+  }
+
   // Score how well one *query* token matches one *field* token. 0 = no, 1 = exact.
   function matchScore(q, f) {
     if (q === f) return 1;
@@ -103,9 +167,22 @@
     if (ql < 4) return 0;
     var maxLen = Math.max(ql, fl);
     var minLen = Math.min(ql, fl);
-    if ((maxLen - minLen) / maxLen > 0.34) return 0; // too different in length to be worth it
-    var sim = 1 - editDistance(q, f) / maxLen;
-    return sim >= MATCH_THRESHOLD ? sim : 0;
+    if ((maxLen - minLen) / maxLen <= 0.34) { // close enough in length to be worth it
+      var sim = 1 - editDistance(q, f) / maxLen;
+      if (sim >= MATCH_THRESHOLD) return sim;
+    }
+
+    // Edit distance failed. Two more ways a person can "mean" the same word —
+    // tried only between plain alphabetic words (numbers have no spelling):
+    //   same root  - "traders" / "trading" / "trade"   -> "trad"
+    //   same sound - "bharat" / "bharath", "verma" / "werma", "sharma" / "sherma"
+    if (fl >= 3 && /^[a-z]+$/.test(q) && /^[a-z]+$/.test(f)) {
+      var qStem = stem(q), fStem = stem(f);
+      if (qStem.length >= 3 && qStem === fStem) return 0.9;
+      var qSound = phoneticKey(q), fSound = phoneticKey(f);
+      if (qSound.length >= 3 && qSound === fSound) return 0.82;
+    }
+    return 0;
   }
 
   // Score a whole query against one field ("name" or "old name").
@@ -162,6 +239,22 @@
   }
 
   function isLegalWord(t) { return LEGAL_WORDS[t] === 1; }
+
+  // Acronym search: "CTPL" should find "Chandika Textiles Private Limited".
+  // Only fires for a single short alphabetic word, and is capped below the score
+  // of a real name match so it can never push a genuine hit down the list.
+  function acronymScore(p, entry) {
+    if (p.all.length !== 1) return 0;
+    var q = p.all[0];
+    if (!/^[a-z]{2,6}$/.test(q)) return 0;
+    var toks = entry.nameTokens;
+    if (toks.length < 2) return 0;
+    var initials = '';
+    for (var i = 0; i < toks.length; i++) initials += toks[i].lower.charAt(0);
+    if (initials === q) return 0.86;
+    if (initials.length > q.length && initials.indexOf(q) === 0) return 0.7;
+    return 0;
+  }
 
   // matchScore is pure, and company names reuse a small vocabulary ("private",
   // "limited", "traders", "bluepeak"...). Caching the pair scores turns a
@@ -237,17 +330,19 @@
     }
 
     var sCin = cinScore(p.raw, entry.cin);
+    var sAcro = acronymScore(p, entry);
 
-    var best = Math.max(sName, sOld, sCin);
+    var best = Math.max(sName, sOld, sCin, sAcro);
     var field = 'name';
-    if (sCin > 0 && sCin >= sName && sCin >= sOld) field = 'cin';
-    else if (sOld > sName) field = 'old';
+    if (sCin > 0 && sCin >= sName && sCin >= sOld && sCin >= sAcro) field = 'cin';
+    else if (sOld > sName && sOld >= sAcro) field = 'old';
+    else if (sAcro > sName && sAcro > sOld) field = 'acronym';
 
     return {
       company: entry.c,
       score: best,
       field: field,
-      nameRanges: field === 'old' ? [] : highlightRanges(entry.nameTokens, p.all),
+      nameRanges: (field === 'old' || field === 'acronym') ? [] : highlightRanges(entry.nameTokens, p.all),
       oldRanges: field === 'old' ? highlightRanges(entry.oldTokens, p.all) : [],
       cinRanges: field === 'cin' ? cinRanges(p.raw, entry.cin) : []
     };
@@ -358,7 +453,47 @@
       return index.map(function (e) { return e.c; });
     }
 
-    return { search: search, all: all, facetCounts: facetCounts, index: index };
+    // Companies related to a given one: those that share a distinctive name word
+    // (so the same family/brand), ranked up when they are also in the same state
+    // and have the same status. Used by the detail view's "similar companies".
+    function similar(company, limit) {
+      limit = limit || 4;
+      var target = null, i;
+      for (i = 0; i < index.length; i++) {
+        if (index[i].c.cin === company.cin) { target = index[i]; break; }
+      }
+      if (!target) return [];
+
+      var targetWords = Object.create(null);
+      target.nameTokens.forEach(function (t) {
+        if (!isLegalWord(t.lower)) targetWords[t.lower] = 1;
+      });
+
+      var scored = [];
+      index.forEach(function (entry) {
+        if (entry.c.cin === company.cin) return;
+        var shared = 0;
+        entry.nameTokens.forEach(function (t) {
+          if (!isLegalWord(t.lower) && targetWords[t.lower]) shared++;
+        });
+        var sameState = entry.c.state === company.state;
+        var sameStatus = entry.c.status === company.status;
+        if (shared === 0 && !(sameState && sameStatus)) return;
+        scored.push({
+          company: entry.c,
+          score: shared * 2 + (sameState ? 1 : 0) + (sameStatus ? 0.5 : 0),
+          shared: shared
+        });
+      });
+
+      scored.sort(function (a, b) {
+        if (b.score !== a.score) return b.score - a.score;
+        return a.company.name.localeCompare(b.company.name);
+      });
+      return scored.slice(0, limit);
+    }
+
+    return { search: search, all: all, facetCounts: facetCounts, similar: similar, index: index };
   }
 
   global.Search = {
@@ -370,6 +505,8 @@
     editDistance: editDistance,
     scoreField: scoreField,
     cinScore: cinScore,
+    stem: stem,
+    phoneticKey: phoneticKey,
     INCLUDE_THRESHOLD: INCLUDE_THRESHOLD,
     MATCH_THRESHOLD: MATCH_THRESHOLD
   };

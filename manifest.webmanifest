@@ -1,0 +1,19 @@
+{
+  "name": "FileSure — Company Search",
+  "short_name": "FileSure",
+  "description": "Search 600 Indian companies by name, former name or company number — even with a spelling mistake.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#f4f6fa",
+  "theme_color": "#1e3a8a",
+  "icons": [
+    {
+      "src": "icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

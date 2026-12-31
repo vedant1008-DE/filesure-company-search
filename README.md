@@ -25,6 +25,39 @@ registered.
 - **Works on a phone** as well as a laptop, and every search is shareable: the
   query, filters and sort are kept in the URL.
 
+## Advanced features
+
+Beyond the core search, the app adds four capabilities.
+
+### 1. A smarter search engine — [`js/search.js`](js/search.js)
+
+- **Acronym search** — type the initials, e.g. `CTPL` finds *Chandika Textiles
+  Private Limited*.
+- **Phonetic matching** — `bharath` finds *bharat*, `werma` finds *verma*.
+- **Word-root matching** — `traders`, `trading` and `trade` all resolve to the
+  same company.
+- These fallbacks run only *after* exact, prefix and edit-distance matching have
+  failed, and are scored below them, so they add matches without ever out-ranking
+  a genuine hit.
+
+### 2. A profile for every company — [`js/app.js`](js/app.js)
+
+Click any company name to open an accessible panel (`role="dialog"`,
+focus-managed, `Esc` to close) with the full record, the rename history as a
+timeline, and a short list of similar companies.
+
+### 3. Directory insights
+
+A dashboard of live charts — status split, top states, incorporation years and
+paid-up-capital distribution — computed from whatever is currently on screen.
+
+### 4. PWA + power UX
+
+Installable ([`manifest.webmanifest`](manifest.webmanifest), [`sw.js`](sw.js),
+[`icons/icon.svg`](icons/icon.svg)), works offline via a service worker, and was
+built to be driven from the keyboard: `/` (or `Ctrl/Cmd+K`) to focus the search,
+`↑`/`↓` to move and `Enter` to open. Recent searches are remembered locally.
+
 ## Try these
 
 | Query | What it shows |
@@ -34,24 +67,30 @@ registered.
 | `Everline Foods` | an **old name** — the company is now Quillon Agro India Private Limited |
 | `U63241UP2023PTC100000` | a full company number |
 | `100137` | just the last six digits of a company number |
+| `CTPL` | an **acronym** — Chandika Textiles Private Limited |
+| `Bharath Textiles` | a **phonetic** spelling of *Bharat* |
 | `Bluepeak` + State = Kerala | name plus filter |
 
 ---
 
 ## How it is built
 
-No framework, no build step, no server. Three plain files the browser already
+No framework, no build step, no server. Plain files the browser already
 understands. That means it can be dropped on any static host and it will not
 break when a dependency changes.
 
 ```
-index.html          the page
-css/styles.css      the design (mobile-first)
-js/search.js        the search engine      <- all the matching logic, no DOM
-js/app.js           the page behaviour     <- rendering, filters, CSV, URL
-data/companies.js   the 600 companies, shipped with the page
-data/companies.csv  the same data as a plain CSV (the original source)
-tests.html          a self-checking page for the search engine
+index.html             the page
+css/styles.css         the design (mobile-first)
+js/search.js           the search engine      <- all the matching logic, no DOM
+js/app.js              the page behaviour     <- rendering, filters, CSV, URL,
+                                                 drawer, insights, keyboard, PWA
+data/companies.js      the 600 companies, shipped with the page
+data/companies.csv     the same data as a plain CSV (the original source)
+tests.html             a self-checking page for the search engine
+manifest.webmanifest   the PWA manifest (name, theme, icon)
+sw.js                  the service worker     <- offline caching
+icons/icon.svg         the app icon
 ```
 
 **The parts, connected.** `index.html` loads `companies.js` (a plain list of

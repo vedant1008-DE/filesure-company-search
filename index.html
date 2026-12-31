@@ -11,6 +11,8 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="css/styles.css" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="apple-touch-icon" href="icons/icon.svg" />
 </head>
 <body>
   <a class="skip-link" href="#results-heading">Skip to results</a>
@@ -25,6 +27,7 @@
         </span>
       </a>
       <nav class="header-nav" aria-label="Secondary">
+        <a href="#insights">Insights</a>
         <a href="#data-note">About the data</a>
       </nav>
     </div>
@@ -74,6 +77,12 @@
           <button type="button" class="chip" data-example="U63241UP2023PTC100000">U63241UP2023PTC100000 <span class="chip-tag">number</span></button>
           <button type="button" class="chip" data-example="Bluepeak">Bluepeak</button>
         </div>
+
+        <div class="recent" id="recent" aria-label="Recent searches" hidden></div>
+
+        <p class="kbd-hint">
+          <kbd>/</kbd> search · <kbd>↑</kbd><kbd>↓</kbd> move · <kbd>Enter</kbd> open · <kbd>Esc</kbd> close
+        </p>
       </div>
     </section>
 
@@ -103,6 +112,36 @@
               <option value="oldest">Oldest first</option>
               <option value="capital">Paid-up capital</option>
             </select>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="insights-section" id="insights" aria-label="Directory insights">
+      <div class="wrap">
+        <button type="button" class="insights-toggle" id="insightsToggle" aria-expanded="false" aria-controls="insightsPanel">
+          <span class="insights-toggle-label">Directory insights</span>
+          <span class="insights-caret" aria-hidden="true">&#9662;</span>
+        </button>
+        <div class="insights-panel" id="insightsPanel" hidden>
+          <p class="insights-sub" id="insightsSub"></p>
+          <div class="chart-grid">
+            <div class="chart-card">
+              <h3 class="chart-title">By status</h3>
+              <div class="chart" id="chartStatus"></div>
+            </div>
+            <div class="chart-card">
+              <h3 class="chart-title">Top states</h3>
+              <div class="chart" id="chartStates"></div>
+            </div>
+            <div class="chart-card">
+              <h3 class="chart-title">Incorporated by year</h3>
+              <div class="chart" id="chartYears"></div>
+            </div>
+            <div class="chart-card">
+              <h3 class="chart-title">Paid-up capital</h3>
+              <div class="chart" id="chartCapital"></div>
+            </div>
           </div>
         </div>
       </div>
@@ -140,6 +179,23 @@
       </div>
     </div>
   </footer>
+
+  <div class="drawer-backdrop" id="drawerBackdrop" hidden></div>
+  <aside class="drawer" id="drawer" role="dialog" aria-modal="true" aria-labelledby="drawerTitle" hidden>
+    <div class="drawer-head">
+      <div class="drawer-heading">
+        <span class="drawer-kicker">Company profile</span>
+        <h2 class="drawer-title" id="drawerTitle">Company</h2>
+      </div>
+      <button type="button" class="drawer-close" id="drawerClose" aria-label="Close profile">
+        <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+          <line x1="6" y1="6" x2="18" y2="18" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+          <line x1="18" y1="6" x2="6" y2="18" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+        </svg>
+      </button>
+    </div>
+    <div class="drawer-body" id="drawerBody"></div>
+  </aside>
 
   <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 

@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="FileSure">
+  <rect width="512" height="512" rx="104" fill="#1e3a8a"/>
+  <rect x="96" y="96" width="320" height="320" rx="60" fill="#2f56c9" opacity="0.35"/>
+  <text x="256" y="316" font-family="Arial, Helvetica, sans-serif" font-size="196" font-weight="700"
+        fill="#ffffff" text-anchor="middle" letter-spacing="4">FS</text>
+</svg>

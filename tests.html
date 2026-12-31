@@ -121,6 +121,36 @@
     check('typo result still puts the intended company first',
       first('Everlne Foods') && first('Everlne Foods').name === OLD_OWNER);
 
+    // ---- smarter matching ---------------------------------------------------
+    group('Smarter matching (acronym, sound, roots)');
+    check('an acronym finds the company (CTPL)',
+      first('CTPL') && first('CTPL').name === COMPANY,
+      'got: ' + (first('CTPL') || {}).name);
+    check('words match by sound (bharat / bharath)',
+      Search.phoneticKey('bharat') === Search.phoneticKey('bharath'),
+      Search.phoneticKey('bharat') + ' vs ' + Search.phoneticKey('bharath'));
+    check('words match by sound (verma / werma)',
+      Search.phoneticKey('verma') === Search.phoneticKey('werma'));
+    check('a word root matches its forms (traders / trading / trade)',
+      Search.stem('traders') === Search.stem('trading') && Search.stem('trade') === Search.stem('trades'),
+      Search.stem('traders') + ' / ' + Search.stem('trading') + ' / ' + Search.stem('trade'));
+    check('a phonetic variant scores as a match',
+      Search.matchScore('werma', 'verma') >= Search.MATCH_THRESHOLD,
+      'got: ' + Search.matchScore('werma', 'verma'));
+    check('unrelated words still score zero',
+      Search.matchScore('bluepeak', 'logistics') === 0);
+
+    // ---- related companies --------------------------------------------------
+    group('Related companies');
+    check('similar() returns up to 4, never the company itself',
+      (function () {
+        var target = first(COMPANY);
+        var s = engine.similar(target, 4);
+        return s.length > 0 &&
+          s.length <= 4 &&
+          s.every(function (x) { return x.company.cin !== target.cin; });
+      })());
+
     // ---- filters ------------------------------------------------------------
     group('Filters');
     check('state filter only returns that state',
